@@ -1,0 +1,23 @@
+# Exact environment that produced every FID / latency / kernel number in this repo
+# (A100-80GB box). These pins matter: the upstream Un-0 pyproject only sets *minimums*
+# (torch>=2.11, python>=3.11) and a fresh `uv sync` would install different versions.
+# To reproduce the reported numbers, pin what we actually ran. See ENVIRONMENT.md.
+#
+# Python 3.10.12
+#
+# torch + torchvision are the CUDA 12.9 wheels; install them from the pytorch index:
+#   pip install torch==2.9.1 torchvision==0.24.1 --index-url https://download.pytorch.org/whl/cu129
+# triton 3.5.1 ships with the torch 2.9.1 wheel. Then the rest:
+#   pip install -r requirements-lock.txt
+torch==2.9.1            # +cu129 build (torch.version.cuda == 12.9, cuDNN 9.10.2)
+triton==3.5.1
+torchvision==0.24.1     # +cu129 build
+torchdiffeq==0.2.5
+numpy==2.2.6
+scipy==1.15.3
+clean-fid==0.1.35
+Pillow==12.1.1
+einops==0.8.2
+matplotlib==3.10.9
+safetensors==0.7.0
+huggingface_hub==1.13.0

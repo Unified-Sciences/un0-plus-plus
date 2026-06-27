@@ -1,0 +1,177 @@
+diff --git a/un0/model.py b/un0/model.py
+index b4ec07c..c1df790 100644
+--- a/un0/model.py
++++ b/un0/model.py
+@@ -10,6 +10,8 @@ import torch
+ from torch import Tensor, nn
+ from torchdiffeq import odeint
+ 
++from un0.structured import MonarchCoupling
++
+ Encoding = Literal["raw", "sin", "sin_cos"]
+ Relativization = Literal["absolute", "mean_relative", "ref_oscillator", "pairwise"]
+ Parameterization = Literal["standard", "mup"]
+@@ -71,9 +73,15 @@ class ConditionalKuramotoDynamics(nn.Module):
+         init_k_scale: float = 1.0,
+         init_freq_scale: float = 1.0,
+         parameterization: Parameterization = "standard",
++        coupling_type: str = "dense",
++        coupling_depth: int = 2,
++        coupling_lowrank: int = 0,
+     ) -> None:
+         """Initialize conditional Kuramoto dynamics."""
+         super().__init__()
++        self.coupling_type = str(coupling_type)
++        self.coupling_depth = int(coupling_depth)
++        self.coupling_lowrank = int(coupling_lowrank)
+         if n_oscillators < 2 or n_conditional_oscillators < 1 or num_classes < 1:
+             raise ValueError(
+                 "Need n_oscillators >= 2, n_conditional_oscillators >= 1, num_classes >= 1."
+@@ -104,9 +112,21 @@ class ConditionalKuramotoDynamics(nn.Module):
+             k_drive_init_scale = self.n_cond**-0.5
+ 
+         self.omega = nn.Parameter(init_freq_scale * torch.randn(1, self.n))
+-        K_init = init_k_scale * k_init_scale * torch.randn(self.n, self.n)
+-        K_init.fill_diagonal_(0.0)
+-        self.K = nn.Parameter(K_init)
++        if self.coupling_type == "dense":
++            K_init = init_k_scale * k_init_scale * torch.randn(self.n, self.n)
++            K_init.fill_diagonal_(0.0)
++            self.K = nn.Parameter(K_init)
++        elif self.coupling_type == "monarch":
++            # sub-quadratic O(depth * n^1.5) coupling; init_scale folds in the dense
++            # k_init_scale so the operator's action variance matches the dense baseline.
++            self.coupling = MonarchCoupling(
++                self.n,
++                depth=self.coupling_depth,
++                init_scale=init_k_scale,
++                lowrank=self.coupling_lowrank,
++            )
++        else:
++            raise ValueError(f"Unknown coupling_type: {self.coupling_type!r}.")
+ 
+         self.omega_cond = nn.Parameter(init_freq_scale * torch.randn(1, self.n_cond))
+         K_cond_init = init_k_scale * k_cond_init_scale * torch.randn(self.n_cond, self.n_cond)
+@@ -137,10 +157,20 @@ class ConditionalKuramotoDynamics(nn.Module):
+ 
+         # Subtract the learned diagonal so oscillators don't self-couple.
+         # Gradient matches masked_fill: zero on diagonal, full off-diagonal.
+-        K = (self.K - torch.diag_embed(self.K.diagonal())) * self._K_scale
+         K_cond = (self.K_cond - torch.diag_embed(self.K_cond.diagonal())) * self._K_cond_scale
+ 
+-        main_vel = _kuramoto_velocity(theta_main, self.omega, K)
++        if self.coupling_type == "dense":
++            K = (self.K - torch.diag_embed(self.K.diagonal())) * self._K_scale
++            main_vel = _kuramoto_velocity(theta_main, self.omega, K)
++        else:
++            # structured coupling: weighted = sin/cos passed through the fast operator,
++            # then the standard Kuramoto angle-difference combination. (No diagonal to
++            # subtract; the j=i self-term cancels analytically.)
++            sin_m = torch.sin(theta_main)
++            cos_m = torch.cos(theta_main)
++            weighted_sin = self.coupling(sin_m) * self._K_scale
++            weighted_cos = self.coupling(cos_m) * self._K_scale
++            main_vel = self.omega + cos_m * weighted_sin - sin_m * weighted_cos
+         cond_vel = _kuramoto_velocity(theta_cond, self.omega_cond, K_cond)
+ 
+         sin_c = torch.sin(theta_cond)
+@@ -500,6 +530,9 @@ def build_cifar10_model(
+     relativization: Relativization = "ref_oscillator",
+     encoding: Encoding = "sin_cos",
+     solver: Solver = "rk4",
++    coupling_type: str = "dense",
++    coupling_depth: int = 2,
++    coupling_lowrank: int = 0,
+ ) -> ConditionalImplicitKuramotoGenerator:
+     """Build the CIFAR-10 class-conditional model used in the release."""
+     # sin_cos concatenates sin and cos (2 * n); raw/sin pass n features through.
+@@ -522,6 +555,9 @@ def build_cifar10_model(
+         init_k_scale=1.0,
+         init_freq_scale=1.0,
+         parameterization=parameterization,
++        coupling_type=coupling_type,
++        coupling_depth=coupling_depth,
++        coupling_lowrank=coupling_lowrank,
+     )
+     # Compile the velocity function: called 4 * num_steps times per integration
+     # with fixed shape (batch, n + n_cond), so Inductor fuses sin/cos +
+@@ -563,6 +599,9 @@ def build_imagenet64_model(
+     decoder_in_channels: int | None = None,
+     parameterization: Parameterization = "mup",
+     relativization: Relativization = "ref_oscillator",
++    coupling_type: str = "dense",
++    coupling_depth: int = 2,
++    coupling_lowrank: int = 0,
+ ) -> ConditionalImplicitKuramotoGenerator:
+     """Build the ImageNet-64 class-conditional model (1000 classes, 10-step euler)."""
+     feature_dim = 2 * int(n_oscillators)
+@@ -584,6 +623,9 @@ def build_imagenet64_model(
+         init_k_scale=1.0,
+         init_freq_scale=1.0,
+         parameterization=parameterization,
++        coupling_type=coupling_type,
++        coupling_depth=coupling_depth,
++        coupling_lowrank=coupling_lowrank,
+     )
+     dynamics = torch.compile(dynamics)
+     readout = ReadoutTransform(
+diff --git a/un0/train_cifar10.py b/un0/train_cifar10.py
+index 1e6f206..06df068 100644
+--- a/un0/train_cifar10.py
++++ b/un0/train_cifar10.py
+@@ -91,6 +91,27 @@ def build_parser() -> argparse.ArgumentParser:
+         default=4096,
+         help="Number of main Kuramoto oscillators.",
+     )
++    parser.add_argument(
++        "--coupling-type",
++        choices=("dense", "monarch"),
++        default="dense",
++        help="Coupling operator: dense O(n^2) K, or sub-quadratic Monarch O(depth*n^1.5).",
++    )
++    parser.add_argument(
++        "--coupling-depth",
++        type=int,
++        default=2,
++        help="Number of Monarch factors (depth) when --coupling-type=monarch.",
++    )
++    parser.add_argument(
++        "--coupling-lowrank",
++        type=int,
++        default=0,
++        help=(
++            "Rank r of the global low-rank residual added to the Monarch product "
++            "(0 = pure Monarch). Adds 2*n*r params, O(n*r) MACs; stays sub-quadratic."
++        ),
++    )
+     parser.add_argument(
+         "--n-conditional-oscillators",
+         type=int,
+@@ -267,6 +288,9 @@ def train(args: argparse.Namespace) -> None:
+         relativization=str(args.relativization),
+         encoding=str(args.encoding),
+         solver=str(args.solver),
++        coupling_type=str(args.coupling_type),
++        coupling_depth=int(args.coupling_depth),
++        coupling_lowrank=int(args.coupling_lowrank),
+     ).to(device)
+     if args.freeze_dynamics:
+         for param in raw_model.dynamics.parameters():
+@@ -401,7 +425,7 @@ def train(args: argparse.Namespace) -> None:
+     # identical class-balanced set (per-rank seeding would otherwise diverge).
+     fid_all_class_ids: Tensor | None = None
+     if args.fid_every_epochs > 0:
+-        from metrics import _class_balanced_ids
++        from un0.metrics import _class_balanced_ids
+ 
+         fid_all_class_ids = _class_balanced_ids(int(args.fid_num_samples), NUM_CLASSES, device)
+         if distributed:
+@@ -548,7 +572,7 @@ def train(args: argparse.Namespace) -> None:
+         # others get nan. All ranks must call compute_fid so the barrier inside
+         # it stays collective. Single-process uses compute_fid's tempdir.
+         if fid_firing:
+-            from metrics import compute_fid
++            from un0.metrics import compute_fid
+ 
+             fid_dir = (
+                 checkpoint_dir / "fid_samples" / f"epoch_{epoch_num:04d}" if distributed else None

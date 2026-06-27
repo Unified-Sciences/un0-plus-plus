@@ -1,0 +1,3 @@
+[velocity correctness] true-fp32 max_rel=1.702e-07 -> OK
+[fp32 B=1024] compiled-velocity=0.4859  fused-kernel=0.5848 ms  (0.83x)
+[bf16 B=1024] compiled-velocity=0.3557  fused-kernel=0.5120 ms  (0.69x)  bf16_rel=1.156e-02

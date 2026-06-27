@@ -1,0 +1,4 @@
+# released dense cifar10/n4096 — clean-fid baseline (same pipeline as Monarch), fp32
+DENSE name=cifar10/n4096 num_steps=10 seed=42 n=50000 FID=8.8843
+DENSE name=cifar10/n4096 num_steps=10 seed=123 n=50000 FID=8.9222
+# min=8.8843  mean=8.9033

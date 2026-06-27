@@ -1,0 +1,2 @@
+baseline (default compile)   e2e B=1024: 17.82 ms
+reduce-overhead (cudagraphs) e2e B=1024: 18.61 ms   ->  0.96x vs baseline

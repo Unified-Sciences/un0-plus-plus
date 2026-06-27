@@ -1,0 +1,34 @@
+=== e2e sample() B=1024: 18.41 ms ===
+
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                                   Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg     Self CUDA   Self CUDA %    CUDA total  CUDA time avg    # of Calls  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+std::enable_if<true, void>::type internal::gemvx::ke...         0.00%       0.000us         0.00%       0.000us       0.000us      27.457ms        23.16%      27.457ms     137.284us           200  
+                        triton_poi_fused__to_copy_mul_3         0.00%       0.000us         0.00%       0.000us       0.000us      14.884ms        12.55%      14.884ms     148.838us           100  
+sm80_xmma_fprop_implicit_gemm_bf16bf16_bf16f32_f32_n...         0.00%       0.000us         0.00%       0.000us       0.000us      10.671ms         9.00%      10.671ms     533.531us            20  
+sm80_xmma_fprop_implicit_gemm_bf16bf16_bf16f32_f32_n...         0.00%       0.000us         0.00%       0.000us       0.000us       8.836ms         7.45%       8.836ms     441.779us            20  
+void cutlass__5x_cudnn::Kernel<cutlass_tensorop_bf16...         0.00%       0.000us         0.00%       0.000us       0.000us       8.722ms         7.36%       8.722ms     436.118us            20  
+triton_poi_fused__unsafe_view_add_cat_clone_cos_mul_...         0.00%       0.000us         0.00%       0.000us       0.000us       7.140ms         6.02%       7.140ms      71.400us           100  
+void cutlass::Kernel2<cutlass_80_tensorop_bf16_s1681...         0.00%       0.000us         0.00%       0.000us       0.000us       6.913ms         5.83%       6.913ms      17.282us           400  
+void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us       3.104ms         2.62%       3.104ms      25.871us           120  
+triton_poi_fused__to_copy__unsafe_index_add_arange_c...         0.00%       0.000us         0.00%       0.000us       0.000us       2.953ms         2.49%       2.953ms     147.651us            20  
+sm80_xmma_fprop_implicit_gemm_bf16bf16_bf16f32_f32_n...         0.00%       0.000us         0.00%       0.000us       0.000us       2.860ms         2.41%       2.860ms     286.037us            10  
+triton_poi_fused__to_copy__unsafe_index_add_arange_m...         0.00%       0.000us         0.00%       0.000us       0.000us       2.827ms         2.38%       2.827ms     282.709us            10  
+void at::native::elementwise_kernel<128, 2, at::nati...         0.00%       0.000us         0.00%       0.000us       0.000us       2.529ms         2.13%       2.529ms      22.989us           110  
+         triton_poi_fused__to_copy_cos_sin_slice_view_0         0.00%       0.000us         0.00%       0.000us       0.000us       2.417ms         2.04%       2.417ms      24.171us           100  
+                         Memcpy DtoD (Device -> Device)         0.00%       0.000us         0.00%       0.000us       0.000us       2.130ms         1.80%       2.130ms       6.657us           320  
+triton_poi_fused__to_copy__unsafe_index_add_arange_c...         0.00%       0.000us         0.00%       0.000us       0.000us       2.065ms         1.74%       2.065ms     206.524us            10  
+void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us       1.850ms         1.56%       1.850ms      18.504us           100  
+        triton_poi_fused_clone_permute_transpose_view_2         0.00%       0.000us         0.00%       0.000us       0.000us       1.404ms         1.18%       1.404ms       7.018us           200  
+triton_poi_fused__to_copy__unsafe_index_add_arange_c...         0.00%       0.000us         0.00%       0.000us       0.000us       1.061ms         0.89%       1.061ms     106.061us            10  
+ampere_bf16_s16816gemm_bf16_64x64_sliced1x2_ldg8_f2f...         0.00%       0.000us         0.00%       0.000us       0.000us     968.701us         0.82%     968.701us       4.844us           200  
+                         Memcpy DtoH (Device -> Pinned)         0.00%       0.000us         0.00%       0.000us       0.000us     883.582us         0.75%     883.582us       1.964us           450  
+void at::native::vectorized_gather_kernel<16, long>(...         0.00%       0.000us         0.00%       0.000us       0.000us     759.518us         0.64%     759.518us      75.952us            10  
+                            triton_poi_fused__to_copy_1         0.00%       0.000us         0.00%       0.000us       0.000us     753.733us         0.64%     753.733us       3.589us           210  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+Self CPU time total: 65.049ms
+Self CUDA time total: 118.570ms
+
+
+=== standalone MonarchCoupling fwd B=1024: 0.4179 ms/call ===
+~coupling calls/sample = num_steps*2 = 20  ->  est coupling share ~ 8.36 ms

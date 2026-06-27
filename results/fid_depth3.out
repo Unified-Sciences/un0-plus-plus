@@ -1,0 +1,12 @@
+# multi-seed re-eval, depth-3+lr64 (monarch n4096), fp32, clean-fid @ 50k
+EVAL ckpt=epoch_0800.pt epoch=799 seed=42 n=50000 FID=9.6579
+EVAL ckpt=epoch_0800.pt epoch=799 seed=123 n=50000 FID=9.6657
+EVAL ckpt=epoch_0900.pt epoch=899 seed=42 n=50000 FID=10.4849
+EVAL ckpt=epoch_0900.pt epoch=899 seed=123 n=50000 FID=10.3811
+EVAL ckpt=epoch_1000.pt epoch=999 seed=42 n=50000 FID=10.3048
+EVAL ckpt=epoch_1000.pt epoch=999 seed=123 n=50000 FID=10.2619
+EVAL ckpt=epoch_1100.pt epoch=1099 seed=42 n=50000 FID=10.1222
+EVAL ckpt=epoch_1100.pt epoch=1099 seed=123 n=50000 FID=10.0168
+EVAL ckpt=epoch_1200.pt epoch=1199 seed=42 n=50000 FID=9.0812
+EVAL ckpt=epoch_1200.pt epoch=1199 seed=123 n=50000 FID=9.0023
+# best checkpoint = epoch_1200  ->  min=9.0023  mean=9.0418

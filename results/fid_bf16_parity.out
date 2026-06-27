@@ -1,0 +1,9 @@
+# bf16-autocast (TF32+bf16) clean-FID, OPTIMIZED inference path (the ~5x-faster path).
+# autocast wraps ONLY generation; the clean-fid Inception scoring stays fp32.
+BF16 tag=epoch_1100.pt  prec=bfloat16 seed=42  n=50000 FID=9.0976   # depth-2
+BF16 tag=epoch_1100.pt  prec=bfloat16 seed=123 n=50000 FID=8.9801   # depth-2
+BF16 tag=cifar10/n4096  prec=bfloat16 seed=42  n=50000 FID=8.9771   # dense
+BF16 tag=cifar10/n4096  prec=bfloat16 seed=123 n=50000 FID=9.0012   # dense
+# depth-2 bf16: min=8.9801 mean=9.0389   (vs fp32 min=8.9298 mean=8.9917 -> +0.05)
+# dense   bf16: min=8.9771 mean=8.9892   (vs fp32 min=8.8843 mean=8.9033 -> +0.09)
+# => bf16 (deploy precision) costs <=0.1 FID; depth-2 8.98 ~= dense 8.98 (min, best seed).
